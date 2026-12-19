@@ -1,214 +1,153 @@
-# Ingestão Moderna de Dados — MongoDB Sample Mflix
+# Ingestão Moderna de Dados — Trabalho Final
 
-## 1. Visão geral
+Projeto desenvolvido para a disciplina **Ingestão Moderna de Dados**, utilizando MongoDB Atlas como fonte e Databricks como plataforma de processamento.
 
-Este projeto implementa um pipeline de ingestão de dados a partir do MongoDB Atlas, utilizando Databricks e Delta Lake.
+A solução implementa um pipeline de ingestão parametrizado, com suporte aos modos full e incremental, organização em camadas Landing e Bronze, rastreabilidade das execuções e armazenamento em Delta Lake.
 
-A solução foi desenvolvida como trabalho final da disciplina **Ingestão Moderna de Dados**, com foco em ingestão parametrizada, processamento incremental, rastreabilidade e organização das camadas de dados.
+## 1. Arquitetura
 
-O pipeline utiliza uma arquitetura intermediária de Landing para preservar os documentos extraídos da origem antes de sua gravação na camada Bronze.
+A arquitetura implementada segue o fluxo:
 
-## 2. Arquitetura
+**MongoDB Atlas → Landing (JSONL) → Bronze (Delta Lake)**
 
-O fluxo de ingestão segue as etapas:
+- **Origem:** banco `sample_mflix`, no MongoDB Atlas.
+- **Extração:** leitura das coleções por meio do PyMongo.
+- **Landing:** armazenamento temporário dos documentos em arquivos JSONL no Volume do Unity Catalog.
+- **Bronze:** persistência dos dados em tabelas Delta, preservando o documento original e adicionando metadados técnicos.
+- **Controle:** registro das execuções em uma tabela de controle de ingestão.
 
-1. **MongoDB Atlas:** origem dos dados, utilizando o banco `sample_mflix`.
-2. **Landing:** armazenamento dos documentos extraídos em arquivos JSONL.
-3. **Bronze:** leitura dos arquivos da Landing e gravação em tabelas Delta.
-4. **Controle:** registro das execuções, contagens, duração e status do processamento.
+O detalhamento está disponível em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
-O detalhamento está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
-
-## 3. Estrutura do projeto
+## 2. Estrutura do projeto
 
 ```text
-.
+T4-INGESTAO-MODERNA-DADOS/
 ├── README.md
-├── trabalho_final_ingestao_moderna.md
-├── SEND_WORK.md
+├── CONTRIBUICOES.md
 ├── code-samples/
-│   └── mongo_reader.py
+│   └── create_catalog.sql
 ├── config/
 │   └── collections.json
 ├── docs/
 │   ├── ARQUITETURA.md
-│   └── SAMPLE_MFLIX.md
-├── notebooks/
-│   └── 01_ingestion_landing
-└── src/
-    ├── mongo_reader.py
-    └── mongo_ingestion.py
+│   ├── SAMPLE_MFLIX.md
+│   └── evidencias/
+│       └── README.md
+├── src/
+│   ├── mongo_reader.py
+│   └── mongo_ingestion.py
+└── notebooks/
+    └── 01_ingestion_landing.ipynb
 ```
 
-### Componentes
+## 3. Componentes
 
 | Componente | Responsabilidade |
 |---|---|
-| `src/mongo_reader.py` | Conexão com MongoDB e extração dos documentos para Landing. |
-| `src/mongo_ingestion.py` | Coordenação da ingestão, processamento da Landing e gravação na Bronze. |
-| `config/collections.json` | Parâmetros de origem, destino e estratégia de carga por coleção. |
-| `notebooks/01_ingestion_landing` | Execução e coordenação do pipeline. |
-| `code-samples/` | Códigos de referência fornecidos durante o curso. |
+| `src/mongo_reader.py` | Conexão com MongoDB e extração dos documentos para Landing |
+| `src/mongo_ingestion.py` | Leitura da Landing, gravação em Bronze e controle das execuções |
+| `config/collections.json` | Configuração do banco, destino e coleções |
+| `notebooks/01_ingestion_landing.ipynb` | Orquestração do processo de ingestão |
+| `code-samples/create_catalog.sql` | Script de apoio à criação da estrutura de catálogo |
 
 ## 4. Configuração
 
-### Ambiente
+As coleções são configuradas externamente em `config/collections.json`, permitindo definir o modo de ingestão e o campo de watermark.
 
-A execução foi realizada no Databricks, utilizando Unity Catalog e armazenamento Delta.
-
-Dependências e recursos necessários:
-
-- Workspace Databricks com acesso ao Unity Catalog.
-- Acesso ao MongoDB Atlas.
-- Biblioteca `pymongo`.
-- Secret Scope configurado no Databricks para armazenar a URI de conexão.
-- Volume Unity Catalog para armazenamento da Landing.
-
-As credenciais não devem ser armazenadas no código-fonte ou nos arquivos de configuração.
-
-### Configuração das coleções
-
-O arquivo `config/collections.json` define o banco de origem, os caminhos de armazenamento e as estratégias de ingestão.
-
-As seis coleções consideradas no projeto são:
-
-| Coleção | Estratégia |
-|---|---|
-| `movies` | Full |
-| `comments` | Incremental |
-| `users` | Full |
-| `theaters` | Full |
-| `sessions` | Full |
-| `embedded_movies` | Full |
-
-A coleção `comments` utiliza o campo `date` como referência para o processamento incremental.
-
-## 5. Execução
-
-A execução é realizada pelo notebook:
-
-`notebooks/01_ingestion_landing`
-
-O notebook carrega a configuração externa, instancia os componentes de leitura e ingestão e executa o processamento das coleções configuradas.
-
-O pipeline segue as etapas:
-
-1. Leitura da configuração.
-2. Conexão com MongoDB Atlas.
-3. Extração dos documentos em lotes.
-4. Gravação dos arquivos JSONL na Landing.
-5. Leitura dos arquivos no Spark.
-6. Gravação das tabelas Delta na Bronze.
-7. Registro das informações de execução.
-
-## 6. Estratégias de ingestão
-
-### Full load
-
-Utilizado nas coleções:
+Coleções contempladas:
 
 - `movies`
+- `comments`
 - `users`
 - `theaters`
 - `sessions`
 - `embedded_movies`
 
-### Incremental load
+A conexão com o MongoDB utiliza Databricks Secrets. As credenciais não devem ser armazenadas no código-fonte ou no repositório.
 
-Utilizado na coleção `comments`, considerando o campo `date` como watermark.
+## 5. Estratégia de ingestão
 
-O processamento utiliza o controle da última referência temporal registrada para selecionar documentos posteriores à watermark.
+### Full
 
-A implementação atual utiliza comparação estrita (`$gt`) para evitar a reingestão de registros no limite da watermark.
+Utilizado nas coleções configuradas para carga completa.
 
-## 7. Landing e Bronze
+A implementação evita inserir novamente documentos já existentes no destino, utilizando o identificador de origem (`_source_id`) para controle de duplicidade.
 
-Os documentos extraídos são armazenados em arquivos JSONL, organizados por coleção e identificador da execução.
+### Incremental
 
-O destino da Landing é:
+Utilizado na coleção `comments`, com o campo `date` como watermark.
 
-`/Volumes/meu_catalog/landing/files/sample_mflix`
+O processo consulta o maior watermark registrado em execuções bem-sucedidas e utiliza esse valor como referência para buscar novos documentos.
 
-Na camada Bronze, os documentos são armazenados em tabelas Delta no catálogo `meu_catalog`, schema `bronze`.
+A condição incremental utiliza comparação estrita (`$gt`), evitando a reprocessamento de registros com o mesmo watermark.
 
-A estrutura preserva o documento original em formato JSON, evitando perda de informações decorrente de inferência ou transformação prematura do schema.
+## 6. Rastreabilidade e metadados
 
-São adicionados metadados técnicos para identificação da origem e rastreabilidade da ingestão.
+Os registros persistidos na camada Bronze recebem metadados técnicos, incluindo:
 
-## 8. Resultados obtidos
+- `_source_id`: identificador do documento na origem.
+- `_ingestion_id`: identificador único da execução.
+- `_ingestion_timestamp`: data e hora da ingestão.
+- `_source_path`: caminho do arquivo de origem na Landing.
+- `_load_type`: modalidade de ingestão.
+- `_ingestion_date`: data da ingestão.
+
+As execuções são registradas na tabela de controle `bronze.control_ingestion_log`, contendo informações de contagem, duração, status e eventuais erros.
+
+## 7. Resultados obtidos
 
 ### Primeira execução — carga inicial
 
-A primeira execução processou as seis coleções.
+Foram processados os seguintes volumes:
 
 | Coleção | Registros lidos | Registros gravados |
 |---|---:|---:|
-| `embedded_movies` | 1.500 | 1.500 |
-| `sessions` | 1 | 1 |
-| `theaters` | 1.564 | 1.564 |
-| `users` | 185 | 185 |
-| `comments` | 50.330 | 50.330 |
-| `movies` | 23.539 | 23.539 |
+| embedded_movies | 1.500 | 1.500 |
+| sessions | 1 | 1 |
+| theaters | 1.564 | 1.564 |
+| users | 185 | 185 |
+| comments | 50.330 | 50.330 |
+| movies | 23.539 | 23.539 |
 | **Total** | **77.119** | **77.119** |
 
-A reconciliação entre os registros lidos e gravados apresentou diferença zero.
+A conferência dos dados na camada Bronze confirmou os mesmos quantitativos da extração, sem divergência no volume total.
 
-### Segunda execução — idempotência e incremental sem novidades
+### Segunda execução — reprocessamento
 
-Na segunda execução:
+Na segunda execução, as coleções em modo full não geraram novas gravações, pois os documentos já estavam presentes no destino.
 
-- As coleções configuradas para carga full não geraram novas gravações.
-- A coleção `comments` não encontrou documentos posteriores à watermark.
-- Todas as seis coleções finalizaram com status `SUCCESS`.
-- Não foram identificadas novas gravações.
+A coleção `comments`, em modo incremental, não identificou novos documentos para ingestão.
 
-Esse resultado demonstra o comportamento idempotente da execução repetida e o funcionamento do cenário incremental sem novos registros.
+| Coleção | Modo | Registros lidos | Registros gravados |
+|---|---|---:|---:|
+| embedded_movies | full | 1.500 | 0 |
+| sessions | full | 1 | 0 |
+| theaters | full | 1.564 | 0 |
+| users | full | 185 | 0 |
+| comments | incremental | 0 | 0 |
+| movies | full | 23.539 | 0 |
 
-### Cenário incremental com novos documentos
+As duas execuções demonstram a carga inicial e o comportamento de reprocessamento sem duplicação dos registros já persistidos.
 
-O cenário de inclusão de novos documentos na origem, posterior à watermark, não foi executado. Portanto, a ingestão de novos documentos incrementais permanece como cenário pendente de evidência prática.
+## 8. Considerações e limitações
 
-## 9. Rastreabilidade
+- O cenário de carga inicial foi executado e conferido.
+- O cenário de reprocessamento foi executado, demonstrando o comportamento idempotente.
+- O cenário incremental com inclusão de novos documentos na origem não foi executado. Portanto, a atualização do destino a partir de novos documentos não está demonstrada experimentalmente.
+- A validação implementada contempla identificadores nulos e duplicidades, mas não representa uma reconciliação integral de qualidade entre origem e destino.
+- A implementação utiliza processamento em lotes na extração. Paralelismo explícito na extração e mecanismo de retry/backoff não foram implementados.
 
-O pipeline registra informações técnicas das execuções, incluindo:
+## 9. Evidências
 
-- Identificador da execução.
-- Coleção processada.
-- Tipo de carga.
-- Watermark inicial e final.
-- Quantidade de registros lidos e gravados.
-- Horários de início e término.
-- Duração.
-- Status da execução.
-- Mensagem de erro, quando aplicável.
+As evidências das execuções e dos resultados estão organizadas em [`docs/evidencias/`](docs/evidencias/).
 
-Os metadados associados aos registros da Bronze permitem identificar a execução e a origem dos arquivos processados.
+## 10. Tecnologias utilizadas
 
-## 10. Considerações e limitações
-
-A solução foi construída com foco na separação de responsabilidades entre extração, armazenamento intermediário, processamento e controle.
-
-Pontos que devem ser considerados na avaliação:
-
-- O cenário incremental com novos documentos não foi demonstrado.
-- A validação completa de qualidade e reconciliação, incluindo duplicidade de `_source_id` e tratamento por limiar de divergência, não deve ser considerada integralmente comprovada.
-- O controle incremental utiliza uma watermark temporal simples. Em ambientes de produção, uma estratégia com watermark composta ou janela de sobreposição associada à deduplicação pode oferecer maior robustez.
-- A solução preserva os documentos originais em JSON, mantendo flexibilidade diante de variações de schema.
-
-## 11. Segurança
-
-As credenciais de acesso ao MongoDB devem permanecer no Databricks Secret Scope.
-
-Não armazenar senhas, tokens ou strings de conexão em arquivos versionados.
-
-## 12. Tecnologias
-
+- MongoDB Atlas
 - Python
 - PyMongo
-- Apache Spark / PySpark
 - Databricks
-- Unity Catalog
+- Apache Spark
 - Delta Lake
-- MongoDB Atlas
-- JSON Lines (JSONL)
-- Git / GitHub
+- Unity Catalog
+- Git e GitHub
