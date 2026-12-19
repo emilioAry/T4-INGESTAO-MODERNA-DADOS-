@@ -1,0 +1,37 @@
+{
+  "database": "sample_mflix",
+  "source_path": "mongodb_atlas",
+  "landing": {
+    "volume": "/Volumes/meu_catalog/landing/files/sample_mflix"
+  },
+  "destination": {
+    "catalog": "meu_catalog",
+    "schema": "bronze"
+  },
+  "collections": {
+    "movies": {
+      "mode": "full",
+      "watermark_field": null
+    },
+    "comments": {
+      "mode": "incremental",
+      "watermark_field": "date"
+    },
+    "users": {
+      "mode": "full",
+      "watermark_field": null
+    },
+    "theaters": {
+      "mode": "full",
+      "watermark_field": null
+    },
+    "sessions": {
+      "mode": "full",
+      "watermark_field": null
+    },
+    "embedded_movies": {
+      "mode": "full",
+      "watermark_field": null
+    }
+  }
+}

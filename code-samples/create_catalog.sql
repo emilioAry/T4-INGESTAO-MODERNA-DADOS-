@@ -1,22 +1,21 @@
 -- Databricks notebook source
-create catalog meu_catalog
+create catalog if not exists meu_catalog
 
 -- COMMAND ----------
 
-create schema meu_catalog.landing
+create schema if not exists meu_catalog.landing
 
 -- COMMAND ----------
 
-create volume meu_catalog.landing.olist
+create volume if not exists meu_catalog.landing.files
 
 -- COMMAND ----------
 
-create volume meu_catalog.landing.postgres
+create volume if not exists meu_catalog.landing.postgres
 
 -- COMMAND ----------
 
-neondb_owner
-npg_Aqh1cuyMzX8b
+create schema if not exists meu_catalog.bronze
 
 -- COMMAND ----------
 

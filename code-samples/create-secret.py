@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 import requests
 
 # Fetch current workspace URL and authentication token automatically
@@ -41,3 +45,4 @@ else:
 
 # COMMAND ----------
 
+dbutils.secrets.list("conn-db")
